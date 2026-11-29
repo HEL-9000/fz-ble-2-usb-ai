@@ -158,7 +158,7 @@ static void draw_cb(Canvas* canvas, void* ctx) {
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str(canvas, 2, 12, "BLE > USB Keyboard");
     canvas_set_font(canvas, FontSecondary);
-    canvas_draw_str(canvas, 2, 26, app->ble_connected ? "iPad: connected" : "iPad: waiting (BLE)");
+    canvas_draw_str(canvas, 2, 26, app->ble_connected ? "Bluetooth Device: connected" : "Bluetooth Device: waiting");
     canvas_draw_str(canvas, 2, 38, furi_hal_hid_is_connected() ? "Target: USB keyboard ready" : "Target: no USB host");
     snprintf(line, sizeof(line), "BLE bytes: %lu", (unsigned long)app->rx_bytes);
     canvas_draw_str(canvas, 2, 50, line);
