@@ -20,11 +20,13 @@
 <body>
 <h2>Flipper Keyboard</h2>
 <button id="connect">Connect to Flipper</button>
+<div id="sent" style="color:var(--muted)">Sent: 0 bytes</div>
 <div id="status">Not connected. Open the Flipper app first.</div>
 <div id="row">
   <button data-seq="\u001b">Esc</button>
   <button data-seq="\t">Tab</button>
   <button id="ctrl">Ctrl</button>
+  <button id="test">Test</button>
   <button data-seq="\u001b[A">↑</button>
   <button data-seq="\u001b[B">↓</button>
   <button data-seq="\u001b[D">←</button>
@@ -40,9 +42,12 @@ let rx = null, ctrlOn = false, queue = Promise.resolve();
 const $ = id => document.getElementById(id);
 const enc = new TextEncoder();
 
+let sentTotal = 0;
 function send(str) {
-  if (!rx) return;
+  if (!rx) { $('status').textContent = 'Not connected: nothing sent.'; return; }
   const bytes = enc.encode(str);
+  sentTotal += bytes.length;
+  $('sent').textContent = 'Sent: ' + sentTotal + ' bytes';
   for (let i = 0; i < bytes.length; i += 20) {
     const chunk = bytes.slice(i, i + 20);
     queue = queue.then(() => rx.writeValueWithResponse
@@ -73,6 +78,7 @@ $('connect').onclick = async () => {
 document.querySelectorAll('button[data-seq]').forEach(b => b.onclick = () => {
   send(JSON.parse('"' + b.dataset.seq.replace(/"/g, '\\"') + '"')); $('pad').focus();
 });
+$('test').onclick = () => { send('hello\r'); };
 $('ctrl').onclick = () => { setCtrl(!ctrlOn); $('pad').focus(); };
 
 const pad = $('pad');
