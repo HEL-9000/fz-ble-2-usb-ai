@@ -17,7 +17,7 @@ A barebones Flipper Zero app which transfers the input from your smart device vi
 
 This was a simple project realised with Claude and made for personal use with PowKiddy RGB30 for pico-8 carts debugging.
 I've skimmed through the code and lightly modified it, but it's mostly written by AI. Tested with iPad and Flipper Zero running official firmware v.1.5.1.
-I'm planning to add a proper icon for the app and polish the interface a bit, but my familiarity with C is extremely limited an the app does what it was intended for, so don't expect much.
+I'm planning to add a proper icon for the app and polish the interface a bit, but my familiarity with C is extremely limited and the app does what it was intended for, so don't expect much.
 
 ## Licese
 
