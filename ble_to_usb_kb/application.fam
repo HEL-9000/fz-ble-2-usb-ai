@@ -1,0 +1,9 @@
+App(
+    appid="ble_to_usb_kb",
+    name="BLE to USB Keyboard",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="ble_to_usb_kb_app",
+    stack_size=4 * 1024,
+    requires=["gui", "bt"],
+    fap_category="USB",
+)
