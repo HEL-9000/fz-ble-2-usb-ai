@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flipper Keyboard</title>
+<style>
+  :root { --bg:#fff; --fg:#111; --muted:#666; --card:#f2f2f4; --accent:#ff8200; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111; --fg:#eee; --muted:#999; --card:#222; } }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:16px -apple-system, system-ui, sans-serif; }
+  button { font:inherit; padding:10px 14px; border:0; border-radius:10px; background:var(--card); color:var(--fg); }
+  button.on, #connect { background:var(--accent); color:#000; }
+  #status { color:var(--muted); margin:10px 0; }
+  #row { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  #pad { width:100%; box-sizing:border-box; height:30vh; font-size:18px; padding:12px; border-radius:12px;
+         border:2px dashed var(--muted); background:var(--card); color:var(--fg); }
+  #pad:focus { border-color:var(--accent); outline:none; }
+</style>
+</head>
+<body>
+<h2>Flipper Keyboard</h2>
+<button id="connect">Connect to Flipper</button>
+<div id="status">Not connected. Open the Flipper app first.</div>
+<div id="row">
+  <button data-seq="\u001b">Esc</button>
+  <button data-seq="\t">Tab</button>
+  <button id="ctrl">Ctrl</button>
+  <button data-seq="\u001b[A">↑</button>
+  <button data-seq="\u001b[B">↓</button>
+  <button data-seq="\u001b[D">←</button>
+  <button data-seq="\u001b[C">→</button>
+  <button data-seq="\u001b[3~">Del</button>
+</div>
+<textarea id="pad" placeholder="Tap here and type. Everything goes to the target." autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+<script>
+// Flipper BLE serial service (verify against the Flipper firmware if connect fails)
+const SERVICE = '8fe5b3d5-2e7f-4a98-2a48-7acc60fe0000';
+const RX_CHAR = '19ed82ae-ed21-4c9d-4145-228e62fe0000'; // write to Flipper
+let rx = null, ctrlOn = false, queue = Promise.resolve();
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder();
+
+function send(str) {
+  if (!rx) return;
+  const bytes = enc.encode(str);
+  for (let i = 0; i < bytes.length; i += 20) {
+    const chunk = bytes.slice(i, i + 20);
+    queue = queue.then(() => rx.writeValueWithResponse
+      ? rx.writeValueWithResponse(chunk) : rx.writeValue(chunk)).catch(e => $('status').textContent = 'Write error: ' + e.message);
+  }
+}
+function typeText(t) {
+  for (const ch of t) {
+    if (ctrlOn && /[a-z]/i.test(ch)) { send(String.fromCharCode(ch.toLowerCase().charCodeAt(0) - 96)); setCtrl(false); }
+    else if (ch.charCodeAt(0) < 128) send(ch);
+  }
+}
+function setCtrl(v) { ctrlOn = v; $('ctrl').classList.toggle('on', v); }
+
+$('connect').onclick = async () => {
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'Flipper' }], optionalServices: [SERVICE] });
+    dev.addEventListener('gattserverdisconnected', () => { rx = null; $('status').textContent = 'Disconnected.'; });
+    $('status').textContent = 'Connecting…';
+    const server = await dev.gatt.connect();
+    const svc = await server.getPrimaryService(SERVICE);
+    rx = await svc.getCharacteristic(RX_CHAR);
+    $('status').textContent = 'Connected to ' + dev.name + '. Tap the box and type.';
+    $('pad').focus();
+  } catch (e) { $('status').textContent = 'Error: ' + e.message; }
+};
+
+document.querySelectorAll('button[data-seq]').forEach(b => b.onclick = () => {
+  send(JSON.parse('"' + b.dataset.seq.replace(/"/g, '\\"') + '"')); $('pad').focus();
+});
+$('ctrl').onclick = () => { setCtrl(!ctrlOn); $('pad').focus(); };
+
+const pad = $('pad');
+pad.addEventListener('keydown', e => {
+  const map = { Enter:'\r', Backspace:'\x7f', Tab:'\t', Escape:'\x1b', ArrowUp:'\x1b[A', ArrowDown:'\x1b[B',
+                ArrowRight:'\x1b[C', ArrowLeft:'\x1b[D', Delete:'\x1b[3~' };
+  if (map[e.key]) { e.preventDefault(); send(map[e.key]); return; }
+  if (e.ctrlKey && /^[a-z]$/i.test(e.key)) {   // hardware keyboard Ctrl+letter
+    e.preventDefault();
+    send(String.fromCharCode(e.key.toLowerCase().charCodeAt(0) - 96));
+  }
+});
+pad.addEventListener('beforeinput', e => {
+  e.preventDefault();
+  if (e.inputType === 'insertText' && e.data) typeText(e.data);
+  else if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') send('\r');
+  else if (e.inputType === 'deleteContentBackward') send('\x7f');
+});
+</script>
+</body>
+</html>
